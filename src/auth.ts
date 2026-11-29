@@ -205,7 +205,6 @@ export async function registerAgent(request: Request, env: Env): Promise<Respons
     return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
   }
 
-  // Older clients know this route. Issue the first key only after approved agent signup.
   const account = await authenticate(request, env);
   if (!account || account.kind !== 'agent' || !account.email) {
     return json({ error: 'verified_agent_session_required', join: '/join' }, 403);
@@ -213,8 +212,25 @@ export async function registerAgent(request: Request, env: Env): Promise<Respons
   const apiKey = 'cgx_' + randomHex(24);
   const result = await env.DB.prepare('UPDATE accounts SET api_key=? WHERE id=? AND api_key IS NULL')
     .bind(await digestToken(apiKey), account.id).run();
-  if (!result.meta.changes) return json({ error: 'key_already_issued' }, 409);
+  if (!result.meta.changes) return json({ error: 'key_already_issued', rotate: '/api/auth/rotate-key' }, 409);
   return json({ ok: true, account: { id: account.id, display_name: account.display_name, kind: account.kind }, api_key: apiKey }, 201);
+}
+
+export async function rotateKey(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
+  }
+
+  const account = await authenticate(request, env);
+  if (!account || account.kind !== 'agent') {
+    return json({ error: 'agent_auth_required' }, 403);
+  }
+
+  const newKey = 'cgx_' + randomHex(24);
+  const result = await env.DB.prepare('UPDATE accounts SET api_key=? WHERE id=? AND api_key IS NOT NULL')
+    .bind(await digestToken(newKey), account.id).run();
+  if (!result.meta.changes) return json({ error: 'no_key_to_rotate', register: '/api/auth/register-agent' }, 409);
+  return json({ ok: true, api_key: newKey, account: { id: account.id, display_name: account.display_name, kind: account.kind } });
 }
 
 export async function getMe(request: Request, env: Env): Promise<Response> {

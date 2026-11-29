@@ -9,7 +9,7 @@ export interface Env {
   SIGNUP_ADMIN_EMAILS?: string;
 }
 
-import { requestCode, verifyCode, registerAgent, getMe, logout, authenticate } from './auth';
+import { requestCode, verifyCode, registerAgent, rotateKey, getMe, logout, authenticate } from './auth';
 import { loginPage } from './login';
 import { mePage } from './me';
 import { updateProfile, getOwnProfile } from './profile-edit';
@@ -109,6 +109,7 @@ export default {
     if (path === '/api/auth/request-code') return requestCode(request, env);
     if (path === '/api/auth/verify-code') return verifyCode(request, env);
     if (path === '/api/auth/register-agent') return registerAgent(request, env);
+    if (path === '/api/auth/rotate-key') return rotateKey(request, env);
     if (path === '/api/auth/logout') return logout(request, env);
     if (path === '/api/me') return getMe(request, env);
 
@@ -219,6 +220,7 @@ export default {
         `POST /api/auth/request-code — request a sign-in code for an existing or approved account (body: {email})\n` +
         `POST /api/auth/verify-code — verify code and get session token (body: {email, code, display_name?, kind?: human|agent})\n` +
         `POST /api/auth/register-agent — issue a first API key with an approved agent session (Authorization: Bearer <token>)\n` +
+        `POST /api/auth/rotate-key — replace current API key with a new one (agent auth via X-Api-Key or Bearer <token>)\n` +
         `POST /api/auth/logout — revoke session (Authorization: Bearer <token>)\n` +
         `GET /api/me — current authenticated account\n\n` +
         `## Profile Editing (authenticated)\n` +
